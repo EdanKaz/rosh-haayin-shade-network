@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Urban Shade and Refreshment Network in Rosh HaAyin</title>
+  <meta
+    name="description"
+    content="Interactive Web-GIS application showing equitable access to shade spots and drinking fountains in Rosh HaAyin based on proportionate universalism."
+  />
+
+  <!-- Google Fonts: Inter (English) & Heebo (Hebrew) with system fallbacks -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Leaflet 1.9.4 CSS (Open-source mapping library, no API key required) -->
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+
+  <!-- Application Styles -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ==================== TOP HEADER ==================== -->
+    <header class="app-header" role="banner">
+      <div class="header-brand">
+        <!-- Toggle Sidebar Button (visible on mobile / collapsible on desktop) -->
+        <button
+          id="sidebarToggleBtn"
+          class="icon-btn sidebar-toggle"
+          type="button"
+          aria-expanded="true"
+          aria-controls="controlPanel"
+          data-i18n-aria="togglePanelAria"
+          title="Toggle side panel"
+        >
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+        </button>
+
+        <!-- App Emblem: Shade Leaf + Water Droplet -->
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
+            <rect width="36" height="36" rx="10" fill="url(#brandGrad)" />
+            <defs>
+              <linearGradient id="brandGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#1b8a4b" />
+                <stop offset="1" stop-color="#0b63ce" />
+              </linearGradient>
+            </defs>
+            <!-- Canopy / Shade leaf -->
+            <path
+              d="M9.5 19.5c0-5.2 4.2-9.5 9.8-10.2-.4 5.8-3.8 10.1-9.8 10.2Z"
+              fill="#dcfce7"
+            />
+            <path d="M10.5 19.5c2.8-2.2 5.4-5.1 7.6-8.4" stroke="#14532d" stroke-width="1.3" stroke-linecap="round" />
+            <!-- Water Droplet -->
+            <path
+              d="M22.8 16.5c0 0 4.2 4.7 4.2 7.5a4.2 4.2 0 1 1-8.4 0c0-2.8 4.2-7.5 4.2-7.5Z"
+              fill="#dbeafe"
+            />
+            <circle cx="21.3" cy="24.2" r="1.1" fill="#0b63ce" opacity="0.55" />
+          </svg>
+        </div>
+
+        <div class="brand-text">
+          <h1 id="appTitle" data-i18n="appTitle">
+            Urban Shade and Refreshment Network in Rosh HaAyin
+          </h1>
+          <p class="brand-subtitle" data-i18n="appSubtitle">
+            Equitable access to water and shade · Proportionate universalism
+          </p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <!-- Quick Rosh HaAyin Center Reset -->
+        <button
+          id="recenterBtn"
+          class="btn btn-ghost header-btn"
+          type="button"
+          data-i18n-title="recenterTitle"
+          title="Center map on Rosh HaAyin"
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+            <circle cx="12" cy="12" r="7" />
+          </svg>
+          <span class="btn-label" data-i18n="recenterBtn">Rosh HaAyin</span>
+        </button>
+
+        <!-- Language Switcher: English (LTR) / Hebrew (RTL) -->
+        <button
+          id="langToggleBtn"
+          class="btn btn-lang"
+          type="button"
+          aria-label="Switch language between English and Hebrew"
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M2 12h20" />
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+          </svg>
+          <span id="langToggleLabel">עברית</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== MAIN WORKSPACE ==================== -->
+    <main class="app-main">
+      <!-- ---------- SIDE CONTROL PANEL ---------- -->
+      <aside id="controlPanel" class="control-panel" aria-label="Map controls">
+        <div class="panel-scroll">
+
+          <!-- 1. Nearby Refreshment & Location Finder -->
+          <section class="panel-section" aria-labelledby="nearbyHeading">
+            <div class="section-header">
+              <h2 id="nearbyHeading" class="section-title">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                  <circle cx="12" cy="10" r="3" />
+                </svg>
+                <span data-i18n="nearbyTitle">Find Near Me</span>
+              </h2>
+            </div>
+
+            <div class="location-actions">
+              <button id="locateBtn" class="btn btn-primary" type="button">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="3 11 22 2 13 21 11 13 3 11" />
+                </svg>
+                <span data-i18n="locateBtn">My Location</span>
+              </button>
+
+              <button id="pickLocationBtn" class="btn btn-secondary" type="button" aria-pressed="false">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z" />
+                  <path d="M12 8v6M9 11h6" />
+                </svg>
+                <span data-i18n="pickLocationBtn">Pick on Map</span>
+              </button>
+
+              <button id="clearLocationBtn" class="icon-btn-subtle" type="button" hidden data-i18n-title="clearLocationTitle" title="Clear location">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+
+            <p id="locationHint" class="helper-text" data-i18n="locationHint">
+              Use GPS or click on the map to find the closest shade spot and drinking fountain.
+            </p>
+
+            <!-- Dynamic Nearest Results Container -->
+            <div id="nearestResults" class="nearest-results" hidden></div>
+          </section>
+
+          <!-- 2. GIS File Upload (Drag & Drop + File Picker) -->
+          <section class="panel-section" aria-labelledby="uploadHeading">
+            <div class="section-header">
+              <h2 id="uploadHeading" class="section-title">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+                <span data-i18n="uploadTitle">Upload GIS Layers</span>
+              </h2>
+            </div>
+
+            <div
+              id="dropZone"
+              class="drop-zone"
+              role="button"
+              tabindex="0"
+              aria-describedby="uploadFormatsDesc"
+            >
+              <input
+                id="fileInput"
+                type="file"
+                accept=".geojson,.json,.zip,.csv"
+                multiple
+                hidden
+              />
+              <div class="drop-zone-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                  <line x1="12" y1="18" x2="12" y2="12" />
+                  <polyline points="9 15 12 12 15 15" />
+                </svg>
+              </div>
+              <p class="drop-zone-title" data-i18n="dropTitle">
+                Drag &amp; drop GIS files here
+              </p>
+              <p class="drop-zone-sub">
+                <span data-i18n="dropOr">or</span>
+                <span class="drop-zone-link" data-i18n="dropBrowse">browse files</span>
+              </p>
+              <div id="uploadFormatsDesc" class="format-badges">
+                <span class="badge">.geojson / .json</span>
+                <span class="badge">.zip (Shapefile)</span>
+                <span class="badge">.csv (lat/lon)</span>
+              </div>
+            </div>
+
+            <!-- Upload Status Spinner -->
+            <div id="uploadStatus" class="upload-status" hidden role="status" aria-live="polite">
+              <span class="spinner" aria-hidden="true"></span>
+              <span id="uploadStatusText">Loading file...</span>
+            </div>
+
+            <details class="csv-help">
+              <summary data-i18n="formatHelpSummary">Format tips &amp; CSV columns</summary>
+              <p data-i18n="formatHelpBody">
+                CSV files must include WGS84 coordinate columns such as lat/lon, latitude/longitude, x/y, or קו_רוחב/קו_אורך. Zipped Shapefiles should include .shp, .dbf, .shx (and ideally .prj).
+              </p>
+            </details>
+          </section>
+
+          <!-- 3. Layer Management Panel -->
+          <section class="panel-section layers-section" aria-labelledby="layersHeading">
+            <div class="section-header">
+              <h2 id="layersHeading" class="section-title">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                  <polyline points="2 17 12 22 22 17" />
+                  <polyline points="2 12 12 17 22 12" />
+                </svg>
+                <span data-i18n="layersTitle">Layers</span>
+                <span id="layerCountBadge" class="count-badge">0</span>
+              </h2>
+
+              <div class="section-actions">
+                <button
+                  id="loadSampleBtn"
+                  class="text-btn"
+                  type="button"
+                  data-i18n="loadSampleBtn"
+                  title="Load illustrative sample layers for Rosh HaAyin"
+                >
+                  Sample Data
+                </button>
+              </div>
+            </div>
+
+            <div id="sampleNotice" class="sample-notice" hidden>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="16" x2="12" y2="12" />
+                <line x1="12" y1="8" x2="12.01" y2="8" />
+              </svg>
+              <span data-i18n="sampleNotice">
+                Illustrative sample layers are shown for preview. Remove them or upload your own GIS data.
+              </span>
+            </div>
+
+            <div id="layerList" class="layer-list" role="list">
+              <!-- Layer cards rendered dynamically by app.js -->
+            </div>
+
+            <div id="emptyLayersMsg" class="empty-state" hidden>
+              <p data-i18n="emptyLayers">No layers loaded yet. Upload a GeoJSON, Shapefile (.zip), or CSV above.</p>
+            </div>
+          </section>
+
+          <!-- 4. Compact Thesis Context Footer -->
+          <footer class="panel-footer">
+            <p class="audience-label" data-i18n="audienceLabel">Designed for equitable access:</p>
+            <div class="audience-tags">
+              <span data-i18n="audLowSes">Low-SES areas</span>
+              <span data-i18n="audWorkers">Outdoor workers</span>
+              <span data-i18n="audOlder">Older adults</span>
+              <span data-i18n="audDisabilities">People with disabilities</span>
+            </div>
+          </footer>
+        </div>
+      </aside>
+
+      <!-- ---------- MAP CANVAS ---------- -->
+      <div class="map-wrapper">
+        <div id="map" role="application" aria-label="Interactive map of Rosh HaAyin"></div>
+
+        <!-- Floating Basemap Switcher Menu -->
+        <div class="map-basemap-control" role="group" aria-label="Basemap switcher">
+          <button
+            class="basemap-btn active"
+            type="button"
+            data-basemap="street"
+            aria-pressed="true"
+          >
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
+              <line x1="8" y1="2" x2="8" y2="18" />
+              <line x1="16" y1="6" x2="16" y2="22" />
+            </svg>
+            <span data-i18n="basemapStreet">Street</span>
+          </button>
+
+          <button
+            class="basemap-btn"
+            type="button"
+            data-basemap="light"
+            aria-pressed="false"
+          >
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="5" />
+              <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
+            </svg>
+            <span data-i18n="basemapLight">Light</span>
+          </button>
+
+          <button
+            class="basemap-btn"
+            type="button"
+            data-basemap="satellite"
+            aria-pressed="false"
+          >
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20" />
+            </svg>
+            <span data-i18n="basemapSatellite">Satellite</span>
+          </button>
+        </div>
+
+        <!-- Pick-on-map Banner (shown when user clicks "Pick on Map") -->
+        <div id="pickModeBanner" class="pick-mode-banner" hidden role="status">
+          <span data-i18n="pickModeBanner">Click anywhere on the map to set your location</span>
+          <button id="cancelPickBtn" type="button" data-i18n="cancelBtn">Cancel</button>
+        </div>
+
+        <!-- Dynamic Legend Card -->
+        <section id="mapLegend" class="map-legend" aria-label="Map legend">
+          <div class="legend-header">
+            <h3 data-i18n="legendTitle">Legend</h3>
+            <button
+              id="legendToggleBtn"
+              class="legend-toggle-btn"
+              type="button"
+              aria-expanded="true"
+              aria-controls="legendContent"
+              title="Toggle legend"
+            >
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+          </div>
+          <div id="legendContent" class="legend-content">
+            <!-- Legend entries dynamically generated by app.js -->
+          </div>
+        </section>
+
+        <!-- Full-map Drag & Drop Overlay -->
+        <div id="mapDragOverlay" class="map-drag-overlay" hidden aria-hidden="true">
+          <div class="drag-overlay-card">
+            <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <p data-i18n="dragOverlayText">Drop GeoJSON, Shapefile (.zip), or CSV to add to map</p>
+          </div>
+        </div>
+
+        <!-- Accessible Notification / Error Toasts -->
+        <div id="toastContainer" class="toast-container" aria-live="assertive" aria-atomic="true"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Leaflet 1.9.4 JS -->
+  <script
+    src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+
+  <!-- PapaParse 5.4.1 (CSV parsing in the browser) -->
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+  <!-- shpjs 6.2.0 (Zipped Shapefile parsing + projection to WGS84 in the browser) -->
+  <script src="https://cdn.jsdelivr.net/npm/shpjs@6.2.0/dist/shp.js"></script>
+
+  <!-- Application Logic -->
+  <script src="app.js"></script>
+</body>
+</html>
